@@ -100,7 +100,7 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <script>try{if(localStorage.getItem('kafia-pin'))document.documentElement.classList.add('lk')}catch(e){}</script>
 </head><body>
 <h1>حسابات الزعيم كافية</h1>
-<div class="box" style="display:flex;gap:8px;align-items:center;padding:10px"><select id="psel" aria-label="الشهر" style="flex:1"></select><button type="button" class="btn b-gold mini" data-a="nmo" style="white-space:nowrap">+ شهر جديد</button></div>
+<div class="box" style="display:flex;gap:8px;align-items:center;padding:10px"><select id="psel" aria-label="الشهر" style="flex:1"></select><button type="button" class="btn out mini" id="prb" aria-label="تقرير الشهر">📄</button><button type="button" class="btn b-gold mini" data-a="nmo" style="white-space:nowrap">+ شهر جديد</button></div>
 
 
 <div class="tp" id="t0">
@@ -267,9 +267,12 @@ let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)h
 
 /* الشهور: كل شهر دفتر لوحده */
 const plabel=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
-const pnext=()=>{const y=+S.pm.slice(0,4),m=+S.pm.slice(5,7);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0')};
+const pnext=()=>{const ks=Object.keys(S.h).concat(S.pm).sort(),l=ks[ks.length-1],y=+l.slice(0,4),m=+l.slice(5,7);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0')};
 function mig(){S.h=S.h||{};if(!S.pm){const lo=S.l.length?S.l.reduce((a,x)=>Math.min(a,x.d),Infinity):Date.now(),dd=new Date(lo);S.pm=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')}S.l.forEach(x=>{if(!x.p)x.p=S.pm})}
-function prep(k){const h=S.h[k];if(!h)return;const ops=S.l.filter(x=>x.p===k),sm=t=>ops.filter(x=>x.k===t).reduce((s,x)=>s+x.a,0),o=h.op,debt=h.m.reduce((s,m)=>s+m.b,0);
+function gomonth(k){if(!k||k===S.pm||!S.h[k]){draw();return}
+ S.h[S.pm]={t:S.t,d:S.d,m:S.m.map(m=>({c:m.c,n:m.n,b:m.b})),op:S.op||null,at:Date.now()};
+ const g=S.h[k];delete S.h[k];S.t=g.t;S.d=g.d;S.m.forEach(m=>{const x=g.m.find(y=>y.c===m.c);m.b=x?x.b:0});S.op=g.op||null;S.pm=k;save();draw()}
+function prep(k){const h=k===S.pm?{t:S.t,d:S.d,m:S.m,op:S.op}:S.h[k];if(!h)return;const ops=S.l.filter(x=>x.p===k),sm=t=>ops.filter(x=>x.k===t).reduce((s,x)=>s+x.a,0),o=h.op,debt=h.m.reduce((s,m)=>s+m.b,0);
  const rows=[['رصيد الخزنة أول الشهر',o?o.t:null],['نقود مضافة للخزنة',sm('cash')],['مصروفات',sm('exp')],['أجور العمال',sm('draw')+sm('wpay')],['مخصوم من التجار',sm('pay')],['مضاف للتجار',sm('add')],['مضاف للآجل',sm('def')],['خصم من الآجل',sm('ddx')],['رصيد الخزنة آخر الشهر',h.t],['رصيد الآجل آخر الشهر',h.d],['إجمالي الديون على التجار',debt]].filter(r=>r[1]!==null),mr=h.m.filter(m=>Math.abs(m.b)>0.005);
  $('st').textContent='تقرير '+plabel(k);
  $('sb').innerHTML=rows.map(([l,v])=>`<div class="mrow"><span>${l}</span><b>${cur(v)}</b></div>`).join('')+(mr.length?'<div class="lbl" style="margin-top:12px">متبقي على التجار</div>'+mr.map(m=>`<div class="mrow"><span>${esc(m.n)}</span><b class="gold">${cur(m.b)}</b></div>`).join(''):'');
@@ -306,9 +309,9 @@ const A={
  wob:{t:'رصيد سابق للعامل',f:[['who','اسم العامل','t','w'],['amt','الرصيد السابق له عندك (ج.م)','n']],go(v){const w=wf(v.who);if(!w)throw'العامل مش موجود';w.ob=v.amt}},
  wpay:{t:'صرف رصيد عامل (يخرج من الخزنة)',f:[['who','اسم العامل','t','w'],['amt','المبلغ (ج.م)','n'],['note','ملاحظة (اختياري)','t']],go(v){const w=wf(v.who);if(!w)throw'العامل مش موجود';S.t-=v.amt;logw('wpay',v.amt,w,v.note)}},
  nmo:{t:'فتح شهر جديد',noamt:1,f:[],
-  info(){return `<div class="lbl" style="margin-bottom:8px">هيتقفل «${plabel(S.pm)}» وينحفظ تقريره، والشهر الجديد يبدأ من الأرصدة اللي تكتبها هنا (معبّاة بالحالية).</div>`},
+  info(){return `<div class="lbl" style="margin-bottom:8px">هيتحفظ «${plabel(S.pm)}» زي ما هو وتقدر ترجعله وتعدّل فيه في أي وقت، والشهر الجديد يبدأ من الأرصدة اللي تكتبها هنا (معبّاة بالحالية).</div>`},
   after(){$('f_mon').value=pnext()+'-01';$('f_cash').value=S.t;$('f_def').value=S.d;S.m.forEach(m=>{$('f_m'+m.c).value=m.b})},
-  go(v){const k=String(v.mon||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))throw'اختار تاريخ الشهر الجديد';if(k<=S.pm)throw'الشهر الجديد لازم يكون بعد '+plabel(S.pm);
+  go(v){const k=String(v.mon||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))throw'اختار تاريخ الشهر الجديد';if(k===S.pm||S.h[k])throw'الشهر ده موجود قبل كده';
    const sn=()=>S.m.map(m=>({c:m.c,n:m.n,b:m.b}));
    S.h[S.pm]={t:S.t,d:S.d,m:sn(),op:S.op||null,at:Date.now()};
    S.t=v.cash;S.d=v.def;S.m.forEach(m=>{m.b=v['m'+m.c]});S.pm=k;S.op={t:S.t,d:S.d,m:sn()}}},
@@ -335,7 +338,7 @@ $('sx').onclick=()=>$('sdlg').close();
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>open(b.dataset.a));
 function del(c){const m=S.m.find(x=>x.c===c);if(m&&confirm('حذف التاجر "'+m.n+'"'+(m.b?' (رصيده '+f(m.b)+')':'')+'؟')){S.m=S.m.filter(x=>x.c!==c);save();draw()}}
 
-function editOp(i){const x=S.l[i];if(!x)return;if(x.p!==S.pm){alert('العملية دي في شهر مقفول ومينفعش تتعدل');return}
+function editOp(i){const x=S.l[i];if(!x)return;if(x.p!==S.pm){alert('العملية دي في شهر تاني، افتحه من فوق الأول');return}
  A.edit.f=[['amt','المبلغ (ج.م)','n']];
  if(x.k==='exp'||x.k==='cash'||x.k==='def'||x.k==='ddx')A.edit.f.push(['w',x.k==='cash'?'ملاحظة':'البند','t']);
  if(x.k==='exp')A.edit.f.push(['cat','التصنيف','s',0,CATS]);
@@ -363,7 +366,7 @@ function wmonth(){const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()-wmo
 function wmonths(w){const n=new Date(),sd=new Date(w.s),out=[];for(let y=sd.getFullYear(),m=sd.getMonth();y*12+m<=n.getFullYear()*12+n.getMonth();m++){if(m>11){m=0;y++}out.push(mstat(w,y,m))}return out.reverse()}
 function r2(x){return Math.round(x*100)/100}
 function putDraw(w,key,val){const a=Math.max(0,num(val)),i=S.l.findIndex(x=>x.k==='draw'&&x.wk===w.id&&dk(new Date(x.d))===key);
- if(i>=0){if(S.l[i].p!==S.pm){alert('السحب ده في شهر مقفول');return false}eff(S.l[i],-1);S.l.splice(i,1)}
+ if(i>=0){if(S.l[i].p!==S.pm){alert('السحب ده في شهر تاني، افتحه من فوق الأول');return false}eff(S.l[i],-1);S.l.splice(i,1)}
  if(a>0){const x={d:kd(key).getTime(),k:'draw',a,w:w.n,wk:w.id,p:S.pm};S.l.push(x);eff(x,1)}}
 function setDraw(id,key,val){const w=S.w.find(x=>x.id===id);if(!w)return;putDraw(w,key,val);save();draw()}
 function cyc(id,k){const w=S.w.find(x=>x.id===id);if(!w)return;const fut=k>dk(new Date()),c=wst(w,k),nx=fut?(c==='n'?'p':c==='p'?'h':c==='h'?'a':'n'):(c==='p'?'h':c==='h'?'a':'p');
@@ -387,10 +390,10 @@ function delCl(i){const x=S.cl[i];if(x&&confirm('حذف تقفيل '+new Date(x.
 let moff=0;
 $('mprev').onclick=()=>{moff++;draw()};
 $('mnext').onclick=()=>{if(moff>0){moff--;draw()}};
-function delOp(i){const x=S.l[i];if(!x)return;if(x.p!==S.pm){alert('العملية دي في شهر مقفول ومينفعش تتعدل');return}
+function delOp(i){const x=S.l[i];if(!x)return;if(x.p!==S.pm){alert('العملية دي في شهر تاني، افتحه من فوق الأول');return}
  const gone=(x.k==='add'||x.k==='pay')&&!mOf(x);
  if(confirm('حذف عملية «'+KL[x.k]+(x.w?' - '+x.w:'')+'» بمبلغ '+f(x.a)+'؟\nهترجع الأرصدة زي ما كانت قبلها.'+(gone?'\n(التاجر ده اتحذف، فهيتعدّل رصيد الخزنة بس)':''))){eff(x,-1);S.l.splice(i,1);save();draw()}}
-$('undo').onclick=()=>delOp(S.l.length-1);
+$('undo').onclick=()=>{for(let i=S.l.length-1;i>=0;i--)if(S.l[i].p===S.pm){delOp(i);return}};
 let allOps=false;$('more').onclick=()=>{allOps=!allOps;draw()};
 
 function stmt(c){const m=S.m.find(x=>x.c===c);if(!m)return;$('wsb').hidden=true;
@@ -446,7 +449,7 @@ document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const v=cval();
 const sgn=(el,v)=>el.classList.toggle('neg',v<0);
 
 function draw(){
- {const ks=Object.keys(S.h).sort().reverse();$('psel').innerHTML='<option value="">'+plabel(S.pm)+' (الشهر الحالي)</option>'+ks.map(k=>'<option value="'+k+'">'+plabel(k)+' (مقفول)</option>').join('')}
+ {const ks=Object.keys(S.h).concat(S.pm).sort().reverse();$('psel').innerHTML=ks.map(k=>'<option value="'+k+'"'+(k===S.pm?' selected':'')+'>'+plabel(k)+'</option>').join('')}
  const debt=S.m.reduce((s,m)=>s+m.b,0),out=S.l.reduce((s,x)=>s+(x.p===S.pm&&(x.k==='exp'||x.k==='ddx'||x.k==='pay'||x.k==='draw'||x.k==='wpay')?x.a:0),0),all=S.t+S.d+out;
  $('all').textContent=cur(all);sgn($('all'),all);
  $('def').textContent=cur(S.d);
@@ -533,7 +536,7 @@ $('bkb').onclick=()=>$('exp').click();
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.m)||!Array.isArray(o.l))throw 0;if(confirm('هيستبدل البيانات الحالية بالنسخة دي. متأكد؟')){S=o;S.d=S.d||0;S.cl=S.cl||[];S.rx=S.rx||[];S.w=S.w||[];S.at=S.at||{};S.wn=S.wn||1;mig();save();draw()}}catch(x){alert('الملف مش نسخة احتياطية صحيحة')}};if(e.target.files[0])r.readAsText(e.target.files[0]);e.target.value=''};
 
-mig();save();$('psel').onchange=function(){const k=this.value;this.value='';if(k)prep(k)};
+mig();save();$('psel').onchange=function(){gomonth(this.value)};$('prb').onclick=()=>prep(S.pm);
 draw();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
